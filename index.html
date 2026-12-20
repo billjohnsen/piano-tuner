@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <title>Piano tuner</title>
 <meta name="claude:search" content="A piano tuner that listens through the phone microphone and shows the note you are playing and how many cents sharp or flat it is. It includes a stretch curve for upright pianos, a locked-note mode, and a complete step-by-step beginner guide with tools, safety and troubleshooting. Similar to a chromatic tuner app.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piano tuner">
+<meta name="theme-color" content="#17211d">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -56,14 +62,30 @@ strong{color:var(--text)}
 ul{padding-left:1.2rem;margin:.6rem 0 0}
 .warn{border-left:3px solid var(--accent);padding-left:.8rem;color:var(--text)}
 @media (prefers-reduced-motion:reduce){#needle,.read{transition:none}}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+main{height:100%;display:flex;flex-direction:column;padding:.5rem 1.25rem .75rem}
+.top{display:flex;align-items:center;gap:.5rem}
+.top h1{margin:0;flex:1;font-size:1.4rem}
+.top button,.close{border:1px solid var(--line);background:var(--surface);border-radius:.5rem;padding:.45rem .8rem}
+#msg{min-height:0;font-size:.85rem;margin:.5rem 0 0}
+.read{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0}
+#note{font-size:min(8rem,17vh)}
+.gauge{margin:.5rem 0 .4rem}
+#cents{margin:.4rem 0 0}
+#hint{margin:0 0 .6rem;min-height:1.4rem}
+.lock{margin:0 0 .75rem}
+#start{padding:1rem}
+.sheet{display:none;position:fixed;inset:0;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;-webkit-user-select:text;user-select:text;padding:calc(env(safe-area-inset-top,0px) + .5rem) 1.25rem calc(env(safe-area-inset-bottom,0px) + 2rem);z-index:5}
+.sheet.open{display:block}
+.bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);padding:.25rem 0 .6rem;z-index:1}
+.bar h2{font:400 1.6rem "Instrument Serif",Georgia,serif;margin:0}
 </style>
 </head>
 <body>
 <main>
-<h1>Piano tuner</h1>
-<p class="sub">Set up for an upright. New to tuning? Read the <a href="#guide">beginner guide</a> below first.</p>
-<button id="start">Start listening</button>
-<p id="msg" role="status">Mute the side strings of each note with a felt strip first.</p>
+<div class="top"><h1>Piano tuner</h1><button id="gbtn">Guide</button><button id="sbtn">Settings</button></div>
+<p id="msg" role="status">New to tuning? Open the Guide first.</p>
 <div class="lvlbar" aria-hidden="true"><div id="lvl"></div></div>
 
 <div class="read idle" id="read">
@@ -84,8 +106,10 @@ ul{padding-left:1.2rem;margin:.6rem 0 0}
   <button id="up" aria-label="Lock one semitone higher">+</button>
   <span id="lbl">Detecting any note</span>
 </div>
-
-<section id="guide">
+<button id="start">Start listening</button>
+</main>
+<section id="guide" class="sheet">
+<div class="bar"><h2>Beginner guide</h2><button class="close" data-close>Done</button></div>
 <details open>
 <summary>1. What you need</summary>
 <ul>
@@ -158,13 +182,12 @@ ul{padding-left:1.2rem;margin:.6rem 0 0}
 <p>A phone tuner gets a piano much closer. A technician’s ear and tools will still beat it for a perfect finish.</p>
 </details>
 </section>
-<details>
-<summary>Settings</summary>
+<section id="settings" class="sheet">
+<div class="bar"><h2>Settings</h2><button class="close" data-close>Done</button></div>
 <label>A4 reference (Hz) <input id="ref" type="number" value="440" min="400" max="460" step="0.5"></label>
 <label><input id="str" type="checkbox" checked> Stretch tuning (high notes sharper, low notes flatter)</label>
 <label><input id="hn" type="checkbox"> Show the note B as H (Norwegian names)</label>
-</details>
-</main>
+</section>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
@@ -309,6 +332,10 @@ $('up').addEventListener('click',function(){setLock((locked===null?lastMidi:lock
 $('ref').addEventListener('change',function(){hist=[];if(locked!==null)setLock(locked)});
 $('str').addEventListener('change',function(){hist=[];if(locked!==null)setLock(locked)});
 $('hn').addEventListener('change',function(){if(locked!==null)setLock(locked)});
+$('gbtn').addEventListener('click',function(){$('guide').classList.add('open')});
+$('sbtn').addEventListener('click',function(){$('settings').classList.add('open')});
+Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(b){b.addEventListener('click',function(){b.closest('.sheet').classList.remove('open')})});
+document.addEventListener('gesturestart',function(e){e.preventDefault()});
 })();
 </script>
 </body>
