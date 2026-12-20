@@ -80,6 +80,21 @@ main{height:100%;display:flex;flex-direction:column;padding:.5rem 1.25rem .75rem
 .sheet.open{display:block}
 .bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);padding:.25rem 0 .6rem;z-index:1}
 .bar h2{font:400 1.6rem "Instrument Serif",Georgia,serif;margin:0}
+.dial{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;padding-top:.5rem}
+.dial svg{width:100%;max-height:100%;max-width:26rem;overflow:visible}
+.dial .track{fill:none;stroke:var(--line);stroke-width:2}
+.dial .zone{fill:none;stroke:var(--good);stroke-width:12;opacity:.3}
+.dial .tick{stroke:var(--muted);stroke-width:1.5}
+.dial .tick.maj{stroke:var(--text);stroke-width:2}
+.dial text{fill:var(--muted);font:11px "Instrument Sans",system-ui,sans-serif;text-anchor:middle}
+#needle line{stroke:var(--accent)}
+#needle circle{fill:var(--accent)}
+#needle.ok line{stroke:var(--good)}
+#needle.ok circle{fill:var(--good)}
+.read{flex:none;margin:.25rem 0 0}
+.read.idle{opacity:.55}
+.read.ok #note{color:var(--good)}
+#note{transition:color .2s}
 </style>
 </head>
 <body>
@@ -88,15 +103,16 @@ main{height:100%;display:flex;flex-direction:column;padding:.5rem 1.25rem .75rem
 <p id="msg" role="status">New to tuning? Open the Guide first.</p>
 <div class="lvlbar" aria-hidden="true"><div id="lvl"></div></div>
 
+<div class="dial" aria-hidden="true">
+<svg viewBox="0 0 300 168" xmlns="http://www.w3.org/2000/svg">
+<g id="ticks"></g>
+<g id="needle"><line x1="150" y1="150" x2="150" y2="44" stroke-width="3.5" stroke-linecap="round"/><circle cx="150" cy="150" r="8"/></g>
+</svg>
+</div>
 <div class="read idle" id="read">
   <div><span id="note">–</span><span id="oct"></span></div>
-  <div id="hz">0.0 Hz</div>
+  <div id="hz">Play a note</div>
 </div>
-<div class="gauge" aria-hidden="true">
-  <i style="left:0"></i><i class="m" style="left:25%"></i><i class="c" style="left:50%"></i><i class="m" style="left:75%"></i><i style="left:100%"></i>
-  <div id="needle"></div>
-</div>
-<div class="scale" aria-hidden="true"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
 <p id="cents" aria-live="off">–</p>
 <p id="hint" aria-live="polite">Waiting for a note</p>
 
@@ -191,6 +207,20 @@ main{height:100%;display:flex;flex-direction:column;padding:.5rem 1.25rem .75rem
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
+var NS='http://www.w3.org/2000/svg',ang=0,tgt=0,raf=0;
+function pt(c,r){var a=c*1.2*Math.PI/180;return [150+r*Math.sin(a),150-r*Math.cos(a)]}
+function add(el,at){var n=document.createElementNS(NS,el),k;for(k in at)n.setAttribute(k,at[k]);$('ticks').appendChild(n);return n}
+function arc(c1,c2,r){var a=pt(c1,r),b=pt(c2,r);return 'M'+a[0].toFixed(1)+' '+a[1].toFixed(1)+' A'+r+' '+r+' 0 0 1 '+b[0].toFixed(1)+' '+b[1].toFixed(1)}
+function buildDial(){
+  add('path',{d:arc(-3,3,112),class:'zone'});
+  add('path',{d:arc(-50,50,120),class:'track'});
+  for(var c=-50;c<=50;c+=10){var maj=c%25===0,a=pt(c,120),b=pt(c,maj?104:111);
+    add('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],class:'tick'+(maj?' maj':'')});}
+  [-50,-25,0,25,50].forEach(function(c){var p=pt(c,88),t=add('text',{x:p[0],y:p[1]+4});t.textContent=(c>0?'+':c<0?'−':'')+Math.abs(c)});
+}
+function step(){ang+=(tgt-ang)*0.22;if(Math.abs(tgt-ang)<0.05)ang=tgt;$('needle').setAttribute('transform','rotate('+ang.toFixed(2)+' 150 150)');raf=ang===tgt?0:requestAnimationFrame(step)}
+function aim(d){tgt=d;if(!raf)raf=requestAnimationFrame(step)}
+buildDial();
 var NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 var ctx,stream,an,buf,timer,hist=[],lastSeen=0,locked=null,lastMidi=69;
 
@@ -249,9 +279,10 @@ function show(n,f,cents){
   $('oct').textContent=oct(n);
   $('hz').textContent=f.toFixed(1)+' Hz';
   var shown=Math.max(-50,Math.min(50,cents));
-  $('needle').style.left=(50+shown)+'%';
+  aim(shown*1.2);
   var ok=Math.abs(cents)<=2;
   $('needle').classList.toggle('ok',ok);
+  rd.classList.toggle('ok',ok);
   var r=Math.round(cents);
   $('cents').textContent=(r>0?'+':r<0?'−':'')+Math.abs(r)+' cents';
   var h=$('hint');
@@ -279,7 +310,7 @@ function tick(){
     lastSeen=Date.now();
     show(n,median(hist.map(function(h){return h.f})),median(hist.map(function(h){return h.c})));
     if(locked===null)$('lbl').textContent='Detecting any note';
-  }else if(Date.now()-lastSeen>700){
+  }else if(Date.now()-lastSeen>2500){
     $('read').classList.add('idle');
     hist=[];
   }
