@@ -115,14 +115,43 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #needle.off{opacity:.3}
 #cents{font:400 2.4rem/1.1 "Instrument Serif",Georgia,serif;margin:.2rem 0 0;font-variant-numeric:tabular-nums}
 #hint{margin:0}
+.seg{display:flex;gap:.25rem;background:var(--surface);border:1px solid var(--line);border-radius:.6rem;padding:.2rem;margin-top:.6rem}
+.seg button{flex:1;border:0;background:none;border-radius:.4rem;padding:.45rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--bg);font-weight:600}
+.gcard{margin-top:.6rem;padding:.7rem .85rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface)}
+.gtop{display:flex;justify-content:space-between;gap:.5rem;color:var(--muted);font-size:.78rem}
+.gbar{height:4px;background:var(--line);border-radius:2px;margin:.4rem 0 .6rem;overflow:hidden}
+#gfill{height:100%;width:0;background:var(--accent)}
+#gtask{margin:0;font-size:1.05rem}
+#gtask b{font:400 1.6rem "Instrument Serif",Georgia,serif}
+#gmute{margin:.25rem 0 0;color:var(--muted);font-size:.85rem}
+.gstr{display:flex;align-items:center;gap:.6rem;margin-top:.5rem;color:var(--muted);font-size:.85rem}
+.gstr b{color:var(--text);min-width:.8rem;text-align:center}
+.gstr button{border:1px solid var(--line);background:var(--bg);border-radius:.4rem;width:2rem;height:2rem}
+#nav{display:flex;gap:.5rem;margin-bottom:.6rem}
+#nav button{border:1px solid var(--line);background:var(--surface);border-radius:.5rem;padding:.85rem;font-weight:600}
+#back{flex:0 0 28%}
+#next{flex:1;border-color:var(--accent)}
+#next.ready{background:var(--good);color:var(--bg);border-color:var(--good)}
+body[data-mode=guided] .lock{display:none}
+body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
+@media (max-height:700px){#gmute{display:none}#note{font-size:4.5rem}.dial svg{max-width:17rem}}
 </style>
 </head>
-<body>
+<body data-mode="guided">
 <main>
 <div class="top"><h1>Piano tuner</h1><button id="gbtn">Guide</button><button id="sbtn">Settings</button></div>
+<div class="seg" role="group" aria-label="Mode"><button id="mg" aria-pressed="true">Guided</button><button id="mf" aria-pressed="false">Free</button></div>
 <p id="msg" role="status">New to tuning? Open the Guide first.</p>
 <div class="lvlbar" aria-hidden="true"><div id="lvl"></div></div>
 
+<div class="gcard" id="gcard">
+  <div class="gtop"><span id="gstep">Key 1 of 88</span><span>Tuning order: middle, up, then down</span></div>
+  <div class="gbar"><div id="gfill"></div></div>
+  <p id="gtask" aria-live="polite">Tune A4</p>
+  <p id="gmute"></p>
+  <div class="gstr">Strings on this key <button id="sm" aria-label="One fewer string">−</button><b id="sn">3</b><button id="sp" aria-label="One more string">+</button></div>
+</div>
 <div class="stage">
 <div class="read idle" id="read">
   <div class="nm"><span id="note">–</span><span id="oct"></span></div>
@@ -145,6 +174,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <button id="up" aria-label="Lock one semitone higher">+</button>
   <span id="lbl">Detecting any note</span>
 </div>
+<div id="nav"><button id="back">Back</button><button id="next">Next string</button></div>
 <button id="start">Start listening</button>
 </main>
 <section id="guide" class="sheet">
@@ -226,7 +256,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <label>A4 reference (Hz) <input id="ref" type="number" value="440" min="400" max="460" step="0.5"></label>
 <label><input id="str" type="checkbox" checked> Stretch tuning (high notes sharper, low notes flatter)</label>
 <label><input id="hn" type="checkbox"> Show the note B as H (Norwegian names)</label>
-<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 6</p>
+<p><button id="restart" class="close">Restart guided tuning</button></p>
+<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 7</p>
 </section>
 <script>
 (function(){
@@ -313,7 +344,8 @@ function show(n,f,cents){
   $('cents').textContent=(r>0?'+':r<0?'−':'')+Math.abs(r)+' cents';
   var h=$('hint');
   h.classList.toggle('ok',ok);
-  if(ok)h.textContent='In tune';
+  if(mode==='guided'){okCount=ok?okCount+1:0;if(okCount>=3&&!stepDone){stepDone=true;$('next').classList.add('ready')}}
+  if(ok)h.textContent=(mode==='guided'&&stepDone)?'In tune. Tap Next.':'In tune';
   else if(Math.abs(cents)>50)h.textContent=cents>0?'Far too high. Lower the pitch.':'Far too low. Raise the pitch.';
   else h.textContent=cents>0?'Too high. Lower the pitch.':'Too low. Raise the pitch.';
 }
@@ -340,6 +372,7 @@ function tick(){
     $('read').classList.add('idle');
     $('needle').classList.add('off');
     $('dial').classList.remove('ok');
+    if(mode==='guided'&&!finished)renderTarget();
     hist=[];
   }
 }
@@ -396,6 +429,69 @@ $('gbtn').addEventListener('click',function(){$('guide').classList.add('open')})
 $('sbtn').addEventListener('click',function(){$('settings').classList.add('open')});
 Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(b){b.addEventListener('click',function(){b.closest('.sheet').classList.remove('open')})});
 document.addEventListener('gesturestart',function(e){e.preventDefault()});
+
+var mode='guided',pos=0,k=1,pass=1,counts={},finished=false,okCount=0,stepDone=false,order=[],m0;
+for(m0=69;m0<=108;m0++)order.push(m0);
+for(m0=68;m0>=21;m0--)order.push(m0);
+function cnt(m){return counts[m]||(m<=28?1:m<=46?2:3)}
+function save(){try{localStorage.setItem('pt1',JSON.stringify({pos:pos,k:k,pass:pass,counts:counts,mode:mode}))}catch(e){}}
+function renderTarget(){var m=order[pos];$('note').textContent=name(m);$('oct').textContent=oct(m);$('hz').textContent='Target '+target(m).toFixed(1)+' Hz'}
+function renderGuided(){
+  var m=order[pos],n=cnt(m),total=0,done=0,i,who='';
+  if(k>n)k=n;
+  for(i=0;i<order.length;i++){total+=cnt(order[i]);if(i<pos)done+=cnt(order[i])}
+  done+=k-1;
+  locked=m;hist=[];stepDone=false;okCount=0;
+  $('next').classList.remove('ready');
+  $('needle').classList.add('off');$('dial').classList.remove('ok');
+  $('read').classList.remove('ok');$('read').classList.add('idle');
+  aim(0);
+  $('cents').textContent='–';$('hint').classList.remove('ok');$('hint').textContent='Play the note firmly';
+  if(finished){
+    $('gstep').textContent='Complete';$('gfill').style.width='100%';
+    $('gtask').textContent='All done. Retune in about a week as the strings settle.';
+    $('gmute').textContent='';$('next').textContent='Start again';$('next').classList.add('ready');save();return;
+  }
+  who=n===2?['left','right'][k-1]:n===3?['left','middle','right'][k-1]:'';
+  $('gstep').textContent='Key '+(pos+1)+' of '+order.length+' · Pass '+pass;
+  $('gfill').style.width=(100*done/total)+'%';
+  $('gtask').innerHTML='Tune <b>'+name(m)+oct(m)+'</b> · '+(n===1?'one string':'string '+k+' of '+n+' ('+who+')');
+  $('gmute').textContent=n===1?'This note has a single string.':'Let only the '+who+' string ring. Mute the other '+(n===2?'string':'strings')+' with the felt strip.'+(k===n?' When all are tuned, unmute and listen: if you hear a slow wobble, nudge one string until it stops.':'');
+  $('sn').textContent=n;
+  $('next').textContent=k<n?'Next string':pos<order.length-1?'Next note':pass===1?'Start pass 2':'Finish';
+  renderTarget();save();
+}
+function advance(){
+  if(finished){finished=false;pass=1;pos=0;k=1;renderGuided();return}
+  if(k<cnt(order[pos]))k++;
+  else if(pos<order.length-1){pos++;k=1}
+  else if(pass===1){pass=2;pos=0;k=1}
+  else finished=true;
+  renderGuided();
+}
+function retreat(){
+  if(finished)finished=false;
+  else if(k>1)k--;
+  else if(pos>0){pos--;k=cnt(order[pos])}
+  renderGuided();
+}
+function adj(d){var m=order[pos];counts[m]=Math.max(1,Math.min(3,cnt(m)+d));renderGuided()}
+function setMode(md){
+  mode=md;document.body.setAttribute('data-mode',md);
+  $('mg').setAttribute('aria-pressed',md==='guided');$('mf').setAttribute('aria-pressed',md==='free');
+  if(md==='guided')renderGuided();else{setLock(null);save()}
+}
+$('mg').addEventListener('click',function(){setMode('guided')});
+$('mf').addEventListener('click',function(){setMode('free')});
+$('next').addEventListener('click',advance);
+$('back').addEventListener('click',retreat);
+$('sm').addEventListener('click',function(){adj(-1)});
+$('sp').addEventListener('click',function(){adj(1)});
+$('restart').addEventListener('click',function(){finished=false;pass=1;pos=0;k=1;$('settings').classList.remove('open');setMode('guided')});
+['ref','str','hn'].forEach(function(id){$(id).addEventListener('change',function(){if(mode==='guided')renderGuided()})});
+try{var sv=JSON.parse(localStorage.getItem('pt1')||'null');if(sv){pos=sv.pos|0;k=sv.k|0||1;pass=sv.pass||1;counts=sv.counts||{};mode=sv.mode||'guided'}}catch(e){}
+if(pos<0||pos>=order.length)pos=0;
+setMode(mode);
 })();
 </script>
 </body>
