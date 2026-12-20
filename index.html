@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Piano tuner</title>
+<meta name="claude:search" content="A piano tuner that listens through the phone microphone and shows the note you are playing and how many cents sharp or flat it is. It includes a stretch curve for upright pianos, a locked-note mode, and a complete step-by-step beginner guide with tools, safety and troubleshooting. Similar to a chromatic tuner app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e6ebe5;--surface:#f4f6f2;--text:#17211d;--muted:#55645c;--accent:#8a6a1c;--good:#2d7a4a;--line:#c3cdc5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17211d;--surface:#1f2d28;--text:#e8e4d9;--muted:#9aa79f;--accent:#d1a954;--good:#7fc79a;--line:#34463f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17211d;--surface:#1f2d28;--text:#e8e4d9;--muted:#9aa79f;--accent:#d1a954;--good:#7fc79a;--line:#34463f;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font:400 1rem/1.5 "Instrument Sans",system-ui,sans-serif}
+main{max-width:30rem;margin:0 auto;padding:1.25rem 1.25rem 3rem}
+h1{font:400 1.6rem/1.2 "Instrument Serif",Georgia,serif;margin:.5rem 0 .25rem}
+.sub{color:var(--muted);margin:0 0 1.5rem}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#start{width:100%;padding:.9rem;border:0;border-radius:.5rem;background:var(--accent);color:var(--bg);font-weight:600;font-size:1.05rem}
+#msg{color:var(--muted);min-height:1.5rem;margin:.6rem 0 0;font-size:.92rem}
+.read{text-align:center;margin:1.5rem 0 .5rem;transition:opacity .3s}
+.read.idle{opacity:.35}
+#note{font:400 8rem/1 "Instrument Serif",Georgia,serif;letter-spacing:-.02em}
+#oct{font:400 2rem "Instrument Serif",Georgia,serif;color:var(--muted);vertical-align:top;position:relative;top:.9rem}
+#hz{color:var(--muted);font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:3.2rem;margin:1rem 0 .5rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.gauge i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.gauge i.c{background:var(--good);width:2px;margin-left:-1px}
+.gauge i.m{top:30%;bottom:30%}
+#needle{position:absolute;top:-.4rem;bottom:-.4rem;width:6px;left:50%;margin-left:-3px;border-radius:3px;background:var(--accent);transition:left .12s linear,background .2s}
+#needle.ok{background:var(--good)}
+.scale{display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem}
+#cents{text-align:center;font-size:1.5rem;font-weight:600;margin:.8rem 0 0;font-variant-numeric:tabular-nums}
+#hint{text-align:center;color:var(--muted);min-height:1.5rem;margin:0 0 1.5rem}
+#hint.ok{color:var(--good);font-weight:600}
+.lock{display:flex;align-items:center;gap:.5rem;margin:0 0 1.5rem}
+.lock button{border:1px solid var(--line);background:var(--surface);border-radius:.5rem;padding:.55rem .9rem;min-width:2.8rem}
+.lock button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+#lbl{margin-left:auto;color:var(--muted);font-size:.92rem}
+details{border-top:1px solid var(--line);padding:.8rem 0}
+summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--muted);font-size:.95rem}
+ol{padding-left:1.2rem;margin:.6rem 0 0}
+li{margin-bottom:.4rem}
+label{display:flex;align-items:center;gap:.6rem;margin:.7rem 0;color:var(--muted)}
+input[type=number]{width:5.5rem;font:inherit;padding:.35rem .5rem;border:1px solid var(--line);border-radius:.4rem;background:var(--surface);color:var(--text)}
+a{color:var(--accent)}
+strong{color:var(--text)}
+ul{padding-left:1.2rem;margin:.6rem 0 0}
+.warn{border-left:3px solid var(--accent);padding-left:.8rem;color:var(--text)}
+@media (prefers-reduced-motion:reduce){#needle,.read{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Piano tuner</h1>
+<p class="sub">Set up for an upright. New to tuning? Read the <a href="#guide">beginner guide</a> below first.</p>
+<button id="start">Start listening</button>
+<p id="msg" role="status">Mute the side strings of each note with a felt strip first.</p>
+
+<div class="read idle" id="read">
+  <div><span id="note">–</span><span id="oct"></span></div>
+  <div id="hz">0.0 Hz</div>
+</div>
+<div class="gauge" aria-hidden="true">
+  <i style="left:0"></i><i class="m" style="left:25%"></i><i class="c" style="left:50%"></i><i class="m" style="left:75%"></i><i style="left:100%"></i>
+  <div id="needle"></div>
+</div>
+<div class="scale" aria-hidden="true"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div>
+<p id="cents" aria-live="off">–</p>
+<p id="hint" aria-live="polite">Waiting for a note</p>
+
+<div class="lock">
+  <button id="auto" aria-pressed="true">Auto</button>
+  <button id="dn" aria-label="Lock one semitone lower">−</button>
+  <button id="up" aria-label="Lock one semitone higher">+</button>
+  <span id="lbl">Detecting any note</span>
+</div>
+
+<section id="guide">
+<details open>
+<summary>1. What you need</summary>
+<ul>
+<li><strong>Tuning lever (hammer):</strong> its tip must fit your piano’s pins snugly. Ask the shop for a standard piano lever, ideally with a few interchangeable tips.</li>
+<li><strong>Felt temperament strip:</strong> a long strip of felt that mutes strings.</li>
+<li><strong>Rubber wedges:</strong> for muting strings in tight spots.</li>
+<li><strong>Safety glasses:</strong> a string can snap and whip back.</li>
+<li><strong>A torch</strong> and a <strong>tuning fork (A440)</strong> are useful but optional.</li>
+<li>Your iPhone with this page open. Silence notifications first.</li>
+</ul>
+<p>Plan on 2 to 4 hours for a first tune. Short sessions with breaks are fine, because your ears tire.</p>
+</details>
+<details>
+<summary>2. Before you touch a pin</summary>
+<ul>
+<li>Open the top lid and take off the upper front panel so you can see the pins and strings. Most lift up and pull forward. Go gently.</li>
+<li>Look for rust, frayed strings or cracked parts. If you see any, ask a technician first.</li>
+<li>Choose a quiet room with no fans, TV or people talking.</li>
+<li>Stand the phone about 30 cm from the strings, mic facing them. Tap Start listening and allow the microphone.</li>
+<li>Play A4 (the A above middle C) on its own. Look at the needle.</li>
+</ul>
+<p class="warn"><strong>Stop and call a technician</strong> if A4 reads more than about 40 cents flat, if many notes are far below pitch, if several strings are broken, or if pins feel loose and turn with almost no resistance. An old piano that is far flat needs a careful pitch raise, and rushing it can snap strings.</p>
+</details>
+<details>
+<summary>3. Reading the app</summary>
+<ul>
+<li>The big letter is the note you played. The needle shows how far off it is, in cents. 100 cents is one semitone.</li>
+<li>Needle left of centre: too low, so raise the pitch. Right of centre: too high, so lower it.</li>
+<li>Within 2 cents the needle turns green and says <strong>In tune</strong>. That is good enough for the app. Your ears do the final check.</li>
+<li><strong>Auto</strong> detects any note. Use − and + to lock to one note, which stops the display jumping while you tune a string that is far off.</li>
+<li>Play firmly and steadily, and hold the key while you adjust. A very soft or very short note won’t register.</li>
+<li>Leave <strong>Stretch tuning</strong> on in Settings. It sets high notes a little sharp and low notes a little flat, which is how a piano should be tuned. The target shown when locked already includes it.</li>
+</ul>
+</details>
+<details>
+<summary>4. How to turn a pin</summary>
+<ul>
+<li>Push the lever fully down onto the pin. Hold it firmly so it can’t slip off.</li>
+<li>Move in tiny steps. A few millimetres at the end of the handle can change the pitch by many cents.</li>
+<li>Not sure which way raises the pitch? Turn a tiny amount one way and watch the needle. If it gets worse, go the other way.</li>
+<li>Finish by easing down onto the pitch. If the note is flat, raise it a little past the target, then bring it back down. If it is sharp, just lower it. This helps the pin stay put.</li>
+<li>Play the note firmly a few times and check again. If it drifts flat soon after, the pin hasn’t settled, so repeat.</li>
+<li>Treble strings are thin and break more easily. Use the smallest moves there.</li>
+<li>If the pitch jumps instead of moving smoothly, use gentler, steadier pressure.</li>
+</ul>
+</details>
+<details>
+<summary>5. Step-by-step tuning</summary>
+<ol>
+<li><strong>Mute the extra strings.</strong> Most notes have three strings. Push the felt strip down between the strings so only the middle string of each note can ring. Lower notes have two strings or one, so mute until a single string sounds.</li>
+<li><strong>Tune A4.</strong> Lock to A4, play it firmly and move the pin until the needle is green.</li>
+<li><strong>Tune the middle octave.</strong> Work note by note up and down from A4, locking to each note and tuning its single sounding string to the needle. Don’t skip notes.</li>
+<li><strong>Work outward.</strong> Continue up to the top of the keyboard, then down to the bottom, one note at a time.</li>
+<li><strong>Match the other strings.</strong> Move the felt so two strings of a note sound together. Adjust the second string until the slow wobble (“wah-wah-wah”) slows down and disappears, leaving one clean, steady tone. Then do the same for the third string.</li>
+<li><strong>Bass notes.</strong> Tune the first string with the app, then match the second to it by ear using the same wobble test.</li>
+<li><strong>Do a second pass.</strong> Tuning one note shifts others a little. Go back to A4, then repeat the whole piano more quickly. Two or three passes is normal.</li>
+<li><strong>Retune after a week.</strong> An old piano drifts as it settles. This is normal.</li>
+</ol>
+</details>
+<details>
+<summary>6. If something goes wrong</summary>
+<ul>
+<li><strong>Needle keeps jumping:</strong> play one note at a time, closer to the mic, with the room quiet. Lock to the note you are tuning.</li>
+<li><strong>Bass note reads an octave wrong:</strong> play it firmly near the mic. If it still jumps, tune it by ear against the octave above: play both and make the wobble between them disappear.</li>
+<li><strong>No reading at all:</strong> check the microphone is allowed (Safari: aA, Website Settings, Microphone) and play louder.</li>
+<li><strong>A string breaks:</strong> stop, don’t touch it, and keep your face away. Call a technician. Don’t tune other strings near it until it’s replaced.</li>
+<li><strong>A pin feels very stiff or very loose:</strong> stop on that note and get it looked at.</li>
+<li><strong>It doesn’t sound right even when the needle is green:</strong> trust your ears for the unison wobble, and check that the side strings really are muted or matched.</li>
+</ul>
+<p>A phone tuner gets a piano much closer. A technician’s ear and tools will still beat it for a perfect finish.</p>
+</details>
+</section>
+<details>
+<summary>Settings</summary>
+<label>A4 reference (Hz) <input id="ref" type="number" value="440" min="400" max="460" step="0.5"></label>
+<label><input id="str" type="checkbox" checked> Stretch tuning (high notes sharper, low notes flatter)</label>
+<label><input id="hn" type="checkbox"> Show the note B as H (Norwegian names)</label>
+</details>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var NAMES=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+var ctx,stream,an,buf,timer,hist=[],lastSeen=0,locked=null,lastMidi=69;
+
+function name(n){
+  var s=NAMES[((n%12)+12)%12];
+  if($('hn').checked){if(s==='B')s='H';else if(s==='A♯')s='B';}
+  return s;
+}
+function oct(n){return Math.floor(n/12)-1}
+function stretch(n){
+  if(!$('str').checked)return 0;
+  return n>=69?30*Math.pow((n-69)/39,2):-25*Math.pow((69-n)/48,2);
+}
+function target(n){
+  var a4=parseFloat($('ref').value)||440;
+  return a4*Math.pow(2,(n-69+stretch(n)/100)/12);
+}
+function centsFrom(f,n){return 1200*Math.log(f/target(n))/Math.LN2}
+
+function yin(x,sr){
+  var i,rms=0;
+  for(i=0;i<x.length;i++)rms+=x[i]*x[i];
+  rms=Math.sqrt(rms/x.length);
+  if(rms<0.008)return null;
+  var W=4096,tauMax=Math.min(W-1,Math.floor(sr/24)),tauMin=Math.max(2,Math.floor(sr/4200));
+  var d=new Float32Array(tauMax+1),run=0,tau,j,s,t;
+  d[0]=1;
+  for(tau=1;tau<=tauMax;tau++){
+    s=0;
+    for(j=0;j<W;j++){t=x[j]-x[j+tau];s+=t*t}
+    run+=s;
+    d[tau]=run>0?s*tau/run:1;
+  }
+  tau=tauMin;
+  while(tau<tauMax&&d[tau]>=0.12)tau++;
+  if(tau>=tauMax)return null;
+  while(tau+1<tauMax&&d[tau+1]<d[tau])tau++;
+  var a=d[tau-1],b=d[tau],c=d[tau+1],den=a-2*b+c,sh=den?(a-c)/(2*den):0;
+  return sr/(tau+sh);
+}
+
+function pick(f){
+  var a4=parseFloat($('ref').value)||440;
+  if(locked!==null)return locked;
+  var m=Math.round(69+12*Math.log(f/a4)/Math.LN2),best=m,bc=1e9,k,c;
+  for(k=m-1;k<=m+1;k++){c=Math.abs(centsFrom(f,k));if(c<bc){bc=c;best=k}}
+  return best;
+}
+
+function median(a){var s=a.slice().sort(function(x,y){return x-y});return s[s.length>>1]}
+
+function show(n,f,cents){
+  var rd=$('read');
+  rd.classList.remove('idle');
+  $('note').textContent=name(n);
+  $('oct').textContent=oct(n);
+  $('hz').textContent=f.toFixed(1)+' Hz';
+  var shown=Math.max(-50,Math.min(50,cents));
+  $('needle').style.left=(50+shown)+'%';
+  var ok=Math.abs(cents)<=2;
+  $('needle').classList.toggle('ok',ok);
+  var r=Math.round(cents);
+  $('cents').textContent=(r>0?'+':r<0?'−':'')+Math.abs(r)+' cents';
+  var h=$('hint');
+  h.classList.toggle('ok',ok);
+  if(ok)h.textContent='In tune';
+  else if(Math.abs(cents)>50)h.textContent=cents>0?'Far too high. Lower the pitch.':'Far too low. Raise the pitch.';
+  else h.textContent=cents>0?'Too high. Lower the pitch.':'Too low. Raise the pitch.';
+}
+
+function tick(){
+  an.getFloatTimeDomainData(buf);
+  var f=yin(buf,ctx.sampleRate);
+  if(f){
+    var n=pick(f);
+    lastMidi=n;
+    var c=centsFrom(f,n);
+    if(hist.length&&hist[0].n!==n)hist=[];
+    hist.push({n:n,c:c,f:f});
+    if(hist.length>5)hist.shift();
+    lastSeen=Date.now();
+    show(n,median(hist.map(function(h){return h.f})),median(hist.map(function(h){return h.c})));
+    if(locked===null)$('lbl').textContent='Detecting any note';
+  }else if(Date.now()-lastSeen>700){
+    $('read').classList.add('idle');
+    hist=[];
+  }
+}
+
+async function start(){
+  var m=$('msg');
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nomic');
+    ctx=new(window.AudioContext||window.webkitAudioContext)();
+    await ctx.resume();
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    an=ctx.createAnalyser();
+    an.fftSize=8192;
+    ctx.createMediaStreamSource(stream).connect(an);
+    buf=new Float32Array(an.fftSize);
+    timer=setInterval(tick,110);
+    $('start').textContent='Stop';
+    m.textContent='Listening. Play a single note.';
+  }catch(e){
+    if(ctx){ctx.close();ctx=null}
+    var fr=false;
+    try{fr=window.top!==window.self}catch(x){fr=true}
+    m.textContent=(fr?'This page is embedded inside another page, and iPhones can block the microphone there. ':'')
+      +((e&&e.name==='NotAllowedError')
+      ?'Microphone blocked. In Safari, tap aA, then Website Settings, then Microphone, then Allow.'
+      :'Could not start the microphone.')
+      +' (Error: '+((e&&(e.name||e.message))||'unknown')+')';
+  }
+}
+function stop(){
+  clearInterval(timer);
+  if(stream)stream.getTracks().forEach(function(t){t.stop()});
+  if(ctx)ctx.close();
+  ctx=null;stream=null;
+  $('start').textContent='Start listening';
+  $('msg').textContent='Stopped.';
+  $('read').classList.add('idle');
+}
+$('start').addEventListener('click',function(){ctx?stop():start()});
+
+function setLock(n){
+  locked=n;hist=[];
+  $('auto').setAttribute('aria-pressed',n===null);
+  $('lbl').textContent=n===null?'Detecting any note':'Locked to '+name(n)+oct(n)+' ('+target(n).toFixed(1)+' Hz)';
+}
+$('auto').addEventListener('click',function(){setLock(null)});
+$('dn').addEventListener('click',function(){setLock((locked===null?lastMidi:locked)-1)});
+$('up').addEventListener('click',function(){setLock((locked===null?lastMidi:locked)+1)});
+$('ref').addEventListener('change',function(){hist=[];if(locked!==null)setLock(locked)});
+$('str').addEventListener('change',function(){hist=[];if(locked!==null)setLock(locked)});
+$('hn').addEventListener('change',function(){if(locked!==null)setLock(locked)});
+})();
+</script>
+</body>
+</html>
