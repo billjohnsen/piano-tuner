@@ -157,6 +157,12 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 .gstr{margin-top:.5rem}
 #hint{margin:0 0 .5rem}
 .lnk{background:none;border:0;color:var(--accent);padding:.2rem 0;text-decoration:underline;font-size:.9rem}
+.gtop{align-items:center}
+.lnk{width:auto;height:auto;border:0;background:none;color:var(--accent);padding:.2rem 0;text-decoration:underline;font-size:.85rem;white-space:nowrap}
+#gtask{font-size:1.05rem;display:flex;align-items:center;font-weight:600}
+.stp{display:inline-flex;align-items:center;justify-content:center;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--accent);color:var(--bg);font-size:.85rem;font-weight:600;margin-right:.6rem;flex:none}
+#gmute{margin-top:.3rem}
+.lvlbar{height:4px;margin-top:.4rem}
 </style>
 </head>
 <body data-mode="guided">
@@ -167,11 +173,11 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 <div class="lvlbar" aria-hidden="true"><div id="lvl"></div></div>
 
 <div class="gcard" id="gcard">
-  <div class="gtop"><span id="gstep">Key 1 of 88</span></div>
+  <div class="gtop"><span id="gstep">Key 1 of 88</span><button id="one" class="lnk">Only one string? Skip →</button></div>
   <div class="gbar"><div id="gfill"></div></div>
   <p id="gtask" aria-live="polite">Tune A4</p>
   <p id="gmute"></p>
-  <div class="gstr" id="gcount"><button id="one" class="lnk">This key has only one string →</button></div>
+  
 </div>
 <div class="stage">
 <div class="read idle" id="read">
@@ -278,7 +284,7 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 <label><input id="str" type="checkbox" checked> Stretch tuning (high notes sharper, low notes flatter)</label>
 <label><input id="hn" type="checkbox"> Show the note B as H (Norwegian names)</label>
 <p><button id="restart" class="close">Restart guided tuning</button></p>
-<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 11</p>
+<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 12</p>
 </section>
 <script>
 (function(){
@@ -413,6 +419,7 @@ async function start(){
     timer=setInterval(tick,110);
     $('start').textContent='Stop';
     m.textContent='Listening. The bar moves when the mic hears sound.';
+    if(mode==='guided'&&!finished&&k===1)$('hint').textContent='Play the note firmly';
   }catch(e){
     if(ctx){ctx.close();ctx=null}
     var fr=false;
@@ -461,13 +468,13 @@ function renderTarget(){var m=order[pos];$('note').textContent=name(m);$('oct').
 function renderGuided(){
   var m=order[pos],nm=name(m)+oct(m),base;
   locked=m;hist=[];stepDone=false;okCount=0;
-  $('gcount').style.display=(!finished&&k===1)?'flex':'none';
+  $('one').style.display=(!finished&&k===1)?'inline':'none';
   $('next').classList.remove('ready');
   $('needle').classList.add('off');$('dial').classList.remove('ok');
   $('read').classList.remove('ok');$('read').classList.add('idle');
   aim(0);
   $('cents').textContent='–';$('hint').classList.remove('ok');
-  $('hint').textContent=(!finished&&k>1)?'Play the note and listen for the wobble':'Play the note firmly';
+  $('hint').textContent=(!finished&&k>1)?'Play the note and listen for the wobble':(ctx?'Play the note firmly':'Tap Start listening, then play the note');
   if(finished){
     $('gstep').textContent='Complete';$('gfill').style.width='100%';
     $('gtask').textContent='All done. Retune in about a week as the strings settle.';
@@ -476,12 +483,12 @@ function renderGuided(){
   $('gstep').textContent='Key '+(pos+1)+' of '+order.length+' · Pass '+pass;
   $('gfill').style.width=(100*(pos+(k-1)/2)/order.length)+'%';
   if(k===1){
-    $('gtask').innerHTML='Tune <b>'+nm+'</b><span class="gsub">Step 1 of 2 · first string</span>';
-    $('gmute').textContent='Mute all but one string with the felt strip so only one rings. Play the note and tune that string with the needle.';
+    $('gtask').innerHTML='<span class="stp">1</span>Tune the first string';
+    $('gmute').textContent='Mute all but one string with the felt strip, then tune that one with the needle.';
     $('next').textContent='Next step';
   }else{
-    $('gtask').innerHTML='Match <b>'+nm+'</b><span class="gsub">Step 2 of 2 · other strings</span>';
-    $('gmute').textContent='Let the tuned string and one more ring together. Listen for a slow wobble and turn the second string\u2019s pin in tiny steps until it stops. Repeat for each remaining string.';
+    $('gtask').innerHTML='<span class="stp">2</span>Match the other strings';
+    $('gmute').textContent='Let a second string ring with it. Turn its pin in tiny steps until the wobble stops. Repeat for any other strings.';
     base=pos<order.length-1?'next note':pass===1?'start pass 2':'finish';
     $('next').textContent='Wobble gone: '+base;
   }
