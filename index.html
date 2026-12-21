@@ -152,6 +152,10 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 #start{padding:.85rem}
 #cents{font-size:2rem}
 @media (max-height:700px){#note{font-size:4rem}#gmute{font-size:.8rem}}
+.gsub{display:block;font-size:.9rem;color:var(--muted);margin-top:.1rem}
+#gtask{line-height:1.2}
+.gstr{margin-top:.5rem}
+#hint{margin:0 0 .5rem}
 </style>
 </head>
 <body data-mode="guided">
@@ -164,8 +168,9 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 <div class="gcard" id="gcard">
   <div class="gtop"><span id="gstep">Key 1 of 88</span></div>
   <div class="gbar"><div id="gfill"></div></div>
-  <div class="grow"><p id="gtask" aria-live="polite">Tune A4</p><div class="gstr"><span>strings</span><button id="sm" aria-label="One fewer string">−</button><b id="sn">3</b><button id="sp" aria-label="One more string">+</button></div></div>
+  <p id="gtask" aria-live="polite">Tune A4</p>
   <p id="gmute"></p>
+  <div class="gstr" id="gcount"><span>Strings on this key:</span><button id="sm" aria-label="One fewer string">−</button><b id="sn">3</b><button id="sp" aria-label="One more string">+</button></div>
 </div>
 <div class="stage">
 <div class="read idle" id="read">
@@ -243,7 +248,7 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 <details>
 <summary>5. Step-by-step tuning</summary>
 <ol>
-<li><strong>Mute the extra strings.</strong> Most notes have three strings. Push the felt strip down between the strings so only the middle string of each note can ring. Lower notes have two strings or one, so mute until a single string sounds.</li>
+<li><strong>Count the strings.</strong> Look inside the piano and see how many strings each key’s hammer strikes: one, two or three. The bass has fewer. The app starts with a guess, so set the real number for each key with − and + on the card.</li>
 <li><strong>Tune A4.</strong> Lock to A4, play it firmly and move the pin until the needle is green.</li>
 <li><strong>Tune the middle octave.</strong> Work note by note up and down from A4, locking to each note and tuning its single sounding string to the needle. Don’t skip notes.</li>
 <li><strong>Work outward.</strong> Continue up to the top of the keyboard, then down to the bottom, one note at a time.</li>
@@ -272,7 +277,7 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 <label><input id="str" type="checkbox" checked> Stretch tuning (high notes sharper, low notes flatter)</label>
 <label><input id="hn" type="checkbox"> Show the note B as H (Norwegian names)</label>
 <p><button id="restart" class="close">Restart guided tuning</button></p>
-<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 9</p>
+<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 10</p>
 </section>
 <script>
 (function(){
@@ -458,6 +463,7 @@ function renderGuided(){
   for(i=0;i<order.length;i++){total+=cnt(order[i]);if(i<pos)done+=cnt(order[i])}
   done+=k-1;
   locked=m;hist=[];stepDone=false;okCount=0;
+  $('gcount').style.display=(!finished&&k===1)?'flex':'none';
   $('next').classList.remove('ready');
   $('needle').classList.add('off');$('dial').classList.remove('ok');
   $('read').classList.remove('ok');$('read').classList.add('idle');
@@ -471,7 +477,7 @@ function renderGuided(){
   who=n===2?['left','right'][k-1]:n===3?['left','middle','right'][k-1]:'';
   $('gstep').textContent='Key '+(pos+1)+' of '+order.length+' · Pass '+pass;
   $('gfill').style.width=(100*done/total)+'%';
-  $('gtask').innerHTML=(k>1?'Match ':'Tune ')+'<b>'+name(m)+oct(m)+'</b> · '+(n===1?'one string':'string '+k+' of '+n+' ('+who+')');
+  $('gtask').innerHTML=(k>1?'Match ':'Tune ')+'<b>'+name(m)+oct(m)+'</b>'+(n===1?' · one string':'<span class="gsub">String '+k+' of '+n+' · '+who+'</span>');
   var nms=n===2?['left','right']:['left','middle','right'];
   $('gmute').textContent=n===1?'This note has a single string. Tune it with the needle.':k===1?'Let only the '+who+' string ring. Mute the other '+(n===2?'string':'strings')+' with the felt strip. Tune it with the needle.':'Let '+(k===n?(n===2?'both strings':'all three strings'):nms.slice(0,k).join(' and ')+' strings')+' ring. Play the note and listen for a slow wobble. Turn the '+who+' pin in tiny steps until the wobble slows down and stops.';
   $('sn').textContent=n;
