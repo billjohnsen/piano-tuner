@@ -151,7 +151,7 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 #nav button{padding:.7rem}
 #start{padding:.85rem}
 #cents{font-size:2rem}
-@media (max-height:700px){#note{font-size:4rem}#gmute{display:none}}
+@media (max-height:700px){#note{font-size:4rem}#gmute{font-size:.8rem}}
 </style>
 </head>
 <body data-mode="guided">
@@ -272,7 +272,7 @@ body[data-mode=free] #gcard,body[data-mode=free] #nav{display:none}
 <label><input id="str" type="checkbox" checked> Stretch tuning (high notes sharper, low notes flatter)</label>
 <label><input id="hn" type="checkbox"> Show the note B as H (Norwegian names)</label>
 <p><button id="restart" class="close">Restart guided tuning</button></p>
-<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 8</p>
+<p style="color:var(--muted);font-size:.85rem;margin-top:1.5rem">Version 9</p>
 </section>
 <script>
 (function(){
@@ -359,10 +359,11 @@ function show(n,f,cents){
   $('cents').textContent=(r>0?'+':r<0?'−':'')+Math.abs(r)+' cents';
   var h=$('hint');
   h.classList.toggle('ok',ok);
-  if(mode==='guided'){okCount=ok?okCount+1:0;if(okCount>=3&&!stepDone){stepDone=true;$('next').classList.add('ready')}}
+  if(mode==='guided'&&k===1){okCount=ok?okCount+1:0;if(okCount>=3&&!stepDone){stepDone=true;$('next').classList.add('ready')}}
   if(ok)h.textContent=(mode==='guided'&&stepDone)?'In tune. Tap Next.':'In tune';
   else if(Math.abs(cents)>50)h.textContent=cents>0?'Far too high. Lower the pitch.':'Far too low. Raise the pitch.';
   else h.textContent=cents>0?'Too high. Lower the pitch.':'Too low. Raise the pitch.';
+  if(mode==='guided'&&k>1&&!finished){h.classList.remove('ok');h.textContent='Listen for the wobble. The needle is only a rough guide.'}
 }
 
 function tick(){
@@ -461,7 +462,7 @@ function renderGuided(){
   $('needle').classList.add('off');$('dial').classList.remove('ok');
   $('read').classList.remove('ok');$('read').classList.add('idle');
   aim(0);
-  $('cents').textContent='–';$('hint').classList.remove('ok');$('hint').textContent='Play the note firmly';
+  $('cents').textContent='–';$('hint').classList.remove('ok');$('hint').textContent=(!finished&&k>1)?'Play the note and listen for the wobble':'Play the note firmly';
   if(finished){
     $('gstep').textContent='Complete';$('gfill').style.width='100%';
     $('gtask').textContent='All done. Retune in about a week as the strings settle.';
@@ -470,10 +471,12 @@ function renderGuided(){
   who=n===2?['left','right'][k-1]:n===3?['left','middle','right'][k-1]:'';
   $('gstep').textContent='Key '+(pos+1)+' of '+order.length+' · Pass '+pass;
   $('gfill').style.width=(100*done/total)+'%';
-  $('gtask').innerHTML='Tune <b>'+name(m)+oct(m)+'</b> · '+(n===1?'one string':'string '+k+' of '+n+' ('+who+')');
-  $('gmute').textContent=n===1?'This note has a single string.':'Let only the '+who+' string ring. Mute the other '+(n===2?'string':'strings')+' with the felt strip.'+(k===n?' When all are tuned, unmute and listen: if you hear a slow wobble, nudge one string until it stops.':'');
+  $('gtask').innerHTML=(k>1?'Match ':'Tune ')+'<b>'+name(m)+oct(m)+'</b> · '+(n===1?'one string':'string '+k+' of '+n+' ('+who+')');
+  var nms=n===2?['left','right']:['left','middle','right'];
+  $('gmute').textContent=n===1?'This note has a single string. Tune it with the needle.':k===1?'Let only the '+who+' string ring. Mute the other '+(n===2?'string':'strings')+' with the felt strip. Tune it with the needle.':'Let '+(k===n?(n===2?'both strings':'all three strings'):nms.slice(0,k).join(' and ')+' strings')+' ring. Play the note and listen for a slow wobble. Turn the '+who+' pin in tiny steps until the wobble slows down and stops.';
   $('sn').textContent=n;
-  $('next').textContent=k<n?'Next string':pos<order.length-1?'Next note':pass===1?'Start pass 2':'Finish';
+  var nl=k<n?'Next string':pos<order.length-1?'Next note':pass===1?'Start pass 2':'Finish';
+  $('next').textContent=k>1?'Wobble gone: '+nl.charAt(0).toLowerCase()+nl.slice(1):nl;
   renderTarget();save();
 }
 function advance(){
